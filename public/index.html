@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Openscoring Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #151820;
+    --surface2: #1c2030;
+    --border: #252a3a;
+    --accent: #4ade80;
+    --accent2: #38bdf8;
+    --accent3: #f472b6;
+    --warn: #fb923c;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+  /* Layout */
+  .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  
+  /* Sidebar */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 28px 0;
+    display: flex; flex-direction: column;
+    position: sticky; top: 0; height: 100vh;
+  }
+  .sidebar-logo {
+    padding: 0 20px 24px;
+    font-size: 18px; font-weight: 800;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.5px;
+  }
+  .sidebar-logo span { color: var(--accent); }
+  .sidebar-logo sub { font-size: 10px; color: var(--muted); font-weight: 400; display: block; margin-top: 2px; font-family: var(--mono); }
+  .nav { padding: 16px 0; flex: 1; }
+  .nav-item {
+    padding: 10px 20px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
+    font-size: 13px; font-weight: 600;
+    color: var(--muted);
+    transition: all .15s; border-left: 3px solid transparent;
+    letter-spacing: .3px;
+  }
+  .nav-item:hover { color: var(--text); background: var(--surface2); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(74,222,128,.05); }
+  .nav-icon { width: 16px; height: 16px; opacity: .7; }
+  .sidebar-status {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    font-size: 11px; font-family: var(--mono);
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .status-dot.ok { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .status-dot.err { background: var(--warn); }
+
+  /* Main */
+  .main { padding: 32px 36px; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+  
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 26px; font-weight: 800; letter-spacing: -1px; }
+  .page-subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; font-family: var(--mono); }
+
+  /* Cards */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px; margin-bottom: 20px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
+
+  /* Model list */
+  .model-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .model-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; cursor: pointer;
+    transition: all .2s; position: relative; overflow: hidden;
+  }
+  .model-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+  }
+  .model-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .model-card-id { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--accent2); }
+  .model-card-fn { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .model-card-summary { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+  .model-card-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+  /* Buttons */
+  .btn {
+    padding: 8px 16px; border: none; border-radius: 6px;
+    font-family: var(--sans); font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: all .15s; letter-spacing: .3px;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #86efac; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+  .btn-danger { background: transparent; color: var(--warn); border: 1px solid var(--border); }
+  .btn-danger:hover { border-color: var(--warn); background: rgba(251,146,60,.1); }
+  .btn-sm { padding: 5px 10px; font-size: 11px; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  /* Form elements */
+  .form-group { margin-bottom: 16px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; font-family: var(--mono); letter-spacing: .3px; }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-family: var(--mono);
+    font-size: 13px; padding: 9px 12px; outline: none; transition: border .15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent2); }
+  textarea { resize: vertical; min-height: 120px; }
+  .file-input-wrap {
+    border: 2px dashed var(--border); border-radius: var(--radius);
+    padding: 24px; text-align: center; cursor: pointer; transition: border .2s;
+  }
+  .file-input-wrap:hover { border-color: var(--accent); }
+  .file-input-wrap input { display: none; }
+  .file-label { font-size: 13px; color: var(--muted); }
+  .file-label span { color: var(--accent); font-weight: 600; }
+
+  /* Output */
+  .output {
+    background: #0a0c10; border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.8;
+    max-height: 340px; overflow-y: auto; white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .output-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px;
+  }
+  .tag { font-size: 10px; font-family: var(--mono); padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+  .tag-success { background: rgba(74,222,128,.15); color: var(--accent); }
+  .tag-error { background: rgba(251,146,60,.15); color: var(--warn); }
+  .tag-info { background: rgba(56,189,248,.15); color: var(--accent2); }
+  .json-key { color: var(--accent2); }
+  .json-str { color: var(--accent); }
+  .json-num { color: var(--accent3); }
+  .json-bool { color: var(--warn); }
+
+  /* Schema table */
+  .schema-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: var(--mono); }
+  .schema-table th { background: var(--surface2); padding: 8px 12px; text-align: left; color: var(--muted); font-size: 10px; letter-spacing: .5px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  .schema-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .schema-table tr:last-child td { border-bottom: none; }
+  .schema-table tr:hover td { background: rgba(255,255,255,.02); }
+  .field-role { padding: 2px 6px; border-radius: 4px; font-size: 10px; }
+  .field-active { background: rgba(56,189,248,.15); color: var(--accent2); }
+  .field-target { background: rgba(74,222,128,.15); color: var(--accent); }
+  .field-output { background: rgba(244,114,182,.15); color: var(--accent3); }
+
+  /* Metrics */
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .metric-box {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px;
+  }
+  .metric-label { font-size: 10px; font-family: var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .metric-value { font-size: 22px; font-weight: 800; margin-top: 4px; font-family: var(--mono); }
+  .metric-unit { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* Dynamic field builder */
+  .field-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; margin-bottom: 8px; }
+  .field-row .btn { align-self: end; }
+
+  /* Batch rows */
+  .batch-record { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; position: relative; }
+  .batch-record-title { font-size: 11px; font-family: var(--mono); color: var(--accent2); margin-bottom: 8px; }
+  .remove-record { position: absolute; top: 10px; right: 10px; background: none; border: none; color: var(--warn); cursor: pointer; font-size: 14px; }
+
+  /* Tab */
+  .tabs { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
+  .tab {
+    padding: 10px 20px; font-size: 13px; font-weight: 600;
+    cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent;
+    transition: all .15s; margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Loader */
+  .loading { text-align: center; padding: 40px; color: var(--muted); font-family: var(--mono); font-size: 13px; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty-state { text-align: center; padding: 48px; color: var(--muted); }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; }
+
+  /* Row of buttons */
+  .action-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 768px) { .layout { grid-template-columns: 1fr; } .sidebar { display: none; } .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span>⬡</span> Openscoring
+      <sub>PMML Scoring Dashboard</sub>
+    </div>
+    <nav class="nav">
+      <div class="nav-item active" onclick="showPage('models')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        Models
+      </div>
+      <div class="nav-item" onclick="showPage('deploy')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
+        Deploy Model
+      </div>
+      <div class="nav-item" onclick="showPage('predict')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Predict
+      </div>
+      <div class="nav-item" onclick="showPage('batch')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        Batch Predict
+      </div>
+      <div class="nav-item" onclick="showPage('metrics')">
+        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Metrics
+      </div>
+    </nav>
+    <div class="sidebar-status">
+      <span class="status-dot ok" id="statusDot"></span>
+      <span id="statusText" style="color:var(--muted)">Connecting...</span>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- ── MODELS PAGE ── -->
+    <div class="page active" id="page-models">
+      <div class="page-header">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <h1 class="page-title">Deployed Models</h1>
+            <p class="page-subtitle">PMML models currently running on Openscoring server</p>
+          </div>
+          <button class="btn btn-secondary" onclick="loadModels()">↻ Refresh</button>
+        </div>
+      </div>
+      <div id="modelsList"><div class="loading"><span class="spinner"></span>Loading models...</div></div>
+    </div>
+
+    <!-- ── MODEL DETAIL ── -->
+    <div class="page" id="page-model-detail">
+      <div class="page-header">
+        <button class="btn btn-secondary btn-sm" onclick="showPage('models')" style="margin-bottom:12px">← Back</button>
+        <h1 class="page-title" id="detailModelId">Model Detail</h1>
+        <p class="page-subtitle" id="detailModelFn"></p>
+      </div>
+      <div id="modelDetailContent"></div>
+    </div>
+
+    <!-- ── DEPLOY PAGE ── -->
+    <div class="page" id="page-deploy">
+      <div class="page-header">
+        <h1 class="page-title">Deploy Model</h1>
+        <p class="page-subtitle">Upload a PMML file to Openscoring server</p>
+      </div>
+      <div class="card">
+        <div class="form-group">
+          <label>MODEL ID</label>
+          <input type="text" id="deployModelId" placeholder="e.g. IrisClassifier" />
+        </div>
+        <div class="form-group">
+          <label>PMML FILE</label>
+          <div class="file-input-wrap" onclick="document.getElementById('pmmlFile').click()">
+            <input type="file" id="pmmlFile" accept=".pmml,.xml" onchange="onFileSelect(this)"/>
+            <div class="file-label" id="fileLabel">Click to select <span>.pmml</span> file</div>
+          </div>
+        </div>
+        <div class="action-row">
+          <button class="btn btn-primary" onclick="deployModel()">Deploy Model</button>
+        </div>
+      </div>
+      <div id="deployResult" style="display:none">
+        <div class="output-header">
+          <div class="card-title">RESULT</div>
+          <span class="tag tag-success" id="deployTag">OK</span>
+        </div>
+        <div class="output" id="deployOutput"></div>
+      </div>
+    </div>
+
+    <!-- ── PREDICT PAGE ── -->
+    <div class="page" id="page-predict">
+      <div class="page-header">
+        <h1 class="page-title">Single Predict</h1>
+        <p class="page-subtitle">ส่งข้อมูล 1 record ให้โมเดลทำนาย</p>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <div class="card-title">INPUT</div>
+            <div class="form-group">
+              <label>MODEL ID</label>
+              <select id="predictModelSelect"><option value="">-- select model --</option></select>
+            </div>
+            <div class="form-group">
+              <label>RECORD ID (optional)</label>
+              <input type="text" id="predictRecordId" placeholder="record-001"/>
+            </div>
+            <div style="margin-bottom:10px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <label style="margin:0">FIELDS</label>
+                <button class="btn btn-secondary btn-sm" onclick="loadSchemaForPredict()">Auto from schema</button>
+              </div>
+              <div id="predictFields"></div>
+              <button class="btn btn-secondary btn-sm" onclick="addPredictField()" style="margin-top:6px">+ Add field</button>
+            </div>
+            <button class="btn btn-primary" onclick="doPredict()" style="width:100%">Predict ⚡</button>
+          </div>
+        </div>
+        <div>
+          <div class="card-title" style="font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin-bottom:10px">RESULT</div>
+          <div class="output" id="predictOutput" style="min-height:260px">Waiting for prediction...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── BATCH PAGE ── -->
+    <div class="page" id="page-batch">
+      <div class="page-header">
+        <h1 class="page-title">Batch Predict</h1>
+        <p class="page-subtitle">ส่งหลาย records พร้อมกัน</p>
+      </div>
+      <div class="card">
+        <div class="form-group">
+          <label>MODEL ID</label>
+          <select id="batchModelSelect"><option value="">-- select model --</option></select>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <label style="margin:0">RECORDS</label>
+          <button class="btn btn-secondary btn-sm" onclick="addBatchRecord()">+ Add record</button>
+        </div>
+        <div id="batchRecords"></div>
+        <div class="action-row" style="margin-top:12px">
+          <button class="btn btn-primary" onclick="doBatch()">Batch Predict ⚡</button>
+          <button class="btn btn-secondary" onclick="loadBatchFromJSON()">Paste JSON</button>
+        </div>
+      </div>
+      <div id="batchResult" style="display:none">
+        <div class="output-header">
+          <div class="card-title">RESULTS</div>
+          <span class="tag tag-success" id="batchTag"></span>
+        </div>
+        <div class="output" id="batchOutput"></div>
+      </div>
+    </div>
+
+    <!-- ── METRICS PAGE ── -->
+    <div class="page" id="page-metrics">
+      <div class="page-header">
+        <h1 class="page-title">Model Metrics</h1>
+        <p class="page-subtitle">Latency & call statistics</p>
+      </div>
+      <div class="card">
+        <div class="form-group" style="display:flex;gap:10px;align-items:flex-end">
+          <div style="flex:1">
+            <label>MODEL ID</label>
+            <select id="metricsModelSelect"><option value="">-- select model --</option></select>
+          </div>
+          <button class="btn btn-primary" onclick="loadMetrics()">Load Metrics</button>
+        </div>
+      </div>
+      <div id="metricsContent"></div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const API = '/api';
+let allModels = [];
+
+// ─── Navigation ────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id)?.classList.add('active');
+  document.querySelector(`[onclick="showPage('${id}')"]`)?.classList.add('active');
+  if (id === 'models') loadModels();
+  if (id === 'predict' || id === 'batch' || id === 'metrics') refreshSelects();
+}
+
+// ─── Health check ──────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const r = await fetch('/health');
+    const d = await r.json();
+    document.getElementById('statusDot').className = 'status-dot ok';
+    document.getElementById('statusText').textContent = 'Connected';
+  } catch {
+    document.getElementById('statusDot').className = 'status-dot err';
+    document.getElementById('statusText').textContent = 'Server offline';
+  }
+}
+
+// ─── Models ────────────────────────────────────────────────────
+async function loadModels() {
+  document.getElementById('modelsList').innerHTML = '<div class="loading"><span class="spinner"></span>Loading...</div>';
+  try {
+    const r = await fetch(`${API}/models`);
+    const d = await r.json();
+    allModels = d.models ?? [];
+    renderModels(allModels);
+  } catch (e) {
+    document.getElementById('modelsList').innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div>${e.message}</div>`;
+  }
+}
+
+function renderModels(models) {
+  if (!models.length) {
+    document.getElementById('modelsList').innerHTML = '<div class="empty-state"><div class="empty-icon">📭</div><div>No models deployed yet</div><div style="font-size:12px;margin-top:6px;font-family:var(--mono)">Upload a .pmml file to get started</div></div>';
+    return;
+  }
+  document.getElementById('modelsList').innerHTML = `<div class="model-grid">${models.map(m => `
+    <div class="model-card" onclick="showModelDetail('${m.id}')">
+      <div class="model-card-id">${m.id}</div>
+      <div class="model-card-fn">${m.miningFunction ?? ''}</div>
+      <div class="model-card-summary">${m.summary ?? ''}</div>
+      <div class="model-card-actions">
+        <button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();quickPredict('${m.id}')">Predict</button>
+        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();undeployModel('${m.id}')">Undeploy</button>
+      </div>
+    </div>`).join('')}</div>`;
+}
+
+async function showModelDetail(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-model-detail').classList.add('active');
+  document.getElementById('detailModelId').textContent = id;
+  document.getElementById('modelDetailContent').innerHTML = '<div class="loading"><span class="spinner"></span>Loading...</div>';
+  try {
+    const r = await fetch(`${API}/models/${id}`);
+    const m = await r.json();
+    document.getElementById('detailModelFn').textContent = m.miningFunction ?? '';
+    const schema = m.schema ?? {};
+    const allFields = [
+      ...(schema.activeFields ?? []).map(f => ({...f, role:'active'})),
+      ...(schema.targetFields ?? []).map(f => ({...f, role:'target'})),
+      ...(schema.outputFields ?? []).map(f => ({...f, role:'output'})),
+    ];
+    document.getElementById('modelDetailContent').innerHTML = `
+      <div class="card">
+        <div class="card-title">Schema Fields</div>
+        <table class="schema-table">
+          <thead><tr><th>Field</th><th>Type</th><th>Op Type</th><th>Role</th></tr></thead>
+          <tbody>${allFields.map(f => `<tr>
+            <td>${f.name}</td>
+            <td>${f.dataType ?? ''}</td>
+            <td>${f.opType ?? ''}</td>
+            <td><span class="field-role field-${f.role}">${f.role}</span></td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title">Raw JSON</div>
+        <div class="output">${syntaxHighlight(JSON.stringify(m, null, 2))}</div>
+      </div>`;
+  } catch (e) {
+    document.getElementById('modelDetailContent').innerHTML = `<div class="card" style="color:var(--warn)">${e.message}</div>`;
+  }
+}
+
+async function undeployModel(id) {
+  if (!confirm(`Undeploy model '${id}'?`)) return;
+  await fetch(`${API}/models/${id}`, { method: 'DELETE' });
+  loadModels();
+}
+
+function quickPredict(id) {
+  showPage('predict');
+  setTimeout(() => { document.getElementById('predictModelSelect').value = id; }, 100);
+}
+
+// ─── Deploy ────────────────────────────────────────────────────
+function onFileSelect(input) {
+  const f = input.files[0];
+  document.getElementById('fileLabel').innerHTML = f
+    ? `<span>${f.name}</span> (${(f.size/1024).toFixed(1)} KB)`
+    : 'Click to select <span>.pmml</span> file';
+}
+
+async function deployModel() {
+  const modelId = document.getElementById('deployModelId').value.trim();
+  const file = document.getElementById('pmmlFile').files[0];
+  if (!modelId) { alert('กรุณาระบุ Model ID'); return; }
+  if (!file) { alert('กรุณาเลือกไฟล์ PMML'); return; }
+  const form = new FormData();
+  form.append('pmml', file);
+  document.getElementById('deployResult').style.display = 'none';
+  try {
+    const r = await fetch(`${API}/models/${modelId}`, { method: 'PUT', body: form });
+    // Safely parse — Openscoring may return empty body on success
+    const text = await r.text();
+    let d;
+    try { d = JSON.parse(text); } catch { d = { message: text || 'Model deployed successfully' }; }
+    document.getElementById('deployResult').style.display = 'block';
+    document.getElementById('deployTag').textContent = r.ok ? 'SUCCESS' : 'ERROR';
+    document.getElementById('deployTag').className = `tag ${r.ok ? 'tag-success' : 'tag-error'}`;
+    document.getElementById('deployOutput').innerHTML = syntaxHighlight(JSON.stringify(d, null, 2));
+    if (r.ok) {
+      loadModels();
+      showPage('models');  // เปลี่ยนหน้าไป Models เพื่อแสดง model ที่เพิ่ง deploy
+    }
+  } catch (e) {
+    document.getElementById('deployResult').style.display = 'block';
+    document.getElementById('deployTag').textContent = 'ERROR';
+    document.getElementById('deployTag').className = 'tag tag-error';
+    document.getElementById('deployOutput').textContent = e.message;
+  }
+}
+
+// ─── Predict ───────────────────────────────────────────────────
+let predictFieldCount = 0;
+
+function addPredictField(name = '', value = '') {
+  predictFieldCount++;
+  const id = `pf_${predictFieldCount}`;
+  const row = document.createElement('div');
+  row.className = 'field-row';
+  row.id = id;
+  row.innerHTML = `
+    <div><input type="text" placeholder="field name" value="${name}" class="pf-name"/></div>
+    <div><input type="text" placeholder="value" value="${value}" class="pf-value"/></div>
+    <button class="btn btn-danger btn-sm" onclick="document.getElementById('${id}').remove()">✕</button>`;
+  document.getElementById('predictFields').appendChild(row);
+}
+
+async function loadSchemaForPredict() {
+  const mid = document.getElementById('predictModelSelect').value;
+  if (!mid) { alert('กรุณาเลือก Model ก่อน'); return; }
+  try {
+    const r = await fetch(`${API}/models/${mid}`);
+    const m = await r.json();
+    document.getElementById('predictFields').innerHTML = '';
+    predictFieldCount = 0;
+    (m.schema?.activeFields ?? []).forEach(f => addPredictField(f.name, ''));
+  } catch (e) { alert(e.message); }
+}
+
+async function doPredict() {
+  const mid = document.getElementById('predictModelSelect').value;
+  if (!mid) { document.getElementById('predictOutput').textContent = 'กรุณาเลือก Model'; return; }
+  const args = {};
+  document.querySelectorAll('.field-row').forEach(row => {
+    const k = row.querySelector('.pf-name')?.value.trim();
+    const v = row.querySelector('.pf-value')?.value.trim();
+    if (k) args[k] = isNaN(v) ? v : Number(v);
+  });
+  const body = { id: document.getElementById('predictRecordId').value || undefined, arguments: args };
+  document.getElementById('predictOutput').innerHTML = '<span class="spinner"></span>';
+  try {
+    const r = await fetch(`${API}/models/${mid}/predict`, {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    document.getElementById('predictOutput').innerHTML = syntaxHighlight(JSON.stringify(d, null, 2));
+  } catch (e) {
+    document.getElementById('predictOutput').textContent = `Error: ${e.message}`;
+  }
+}
+
+// ─── Batch ─────────────────────────────────────────────────────
+let batchCount = 0;
+
+function addBatchRecord() {
+  batchCount++;
+  const id = `br_${batchCount}`;
+  const div = document.createElement('div');
+  div.className = 'batch-record';
+  div.id = id;
+  div.innerHTML = `
+    <div class="batch-record-title">Record #${batchCount}</div>
+    <button class="remove-record" onclick="document.getElementById('${id}').remove()">✕</button>
+    <textarea placeholder='{ "field1": value1, "field2": value2 }' style="height:80px;font-size:12px"></textarea>`;
+  document.getElementById('batchRecords').appendChild(div);
+}
+
+async function doBatch() {
+  const mid = document.getElementById('batchModelSelect').value;
+  if (!mid) { alert('กรุณาเลือก Model'); return; }
+  const requests = [];
+  let i = 1;
+  document.querySelectorAll('.batch-record').forEach(rec => {
+    const ta = rec.querySelector('textarea');
+    try {
+      const args = JSON.parse(ta.value || '{}');
+      requests.push({ id: `record-${String(i++).padStart(3,'0')}`, arguments: args });
+    } catch { alert(`JSON invalid in record #${i}`); }
+  });
+  if (!requests.length) { alert('เพิ่ม record ก่อน'); return; }
+  document.getElementById('batchResult').style.display = 'none';
+  try {
+    const r = await fetch(`${API}/models/${mid}/batch`, {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ requests })
+    });
+    const d = await r.json();
+    document.getElementById('batchResult').style.display = 'block';
+    document.getElementById('batchTag').textContent = `${(d.responses ?? []).length} records`;
+    document.getElementById('batchOutput').innerHTML = syntaxHighlight(JSON.stringify(d, null, 2));
+  } catch (e) {
+    document.getElementById('batchResult').style.display = 'block';
+    document.getElementById('batchOutput').textContent = e.message;
+  }
+}
+
+function loadBatchFromJSON() {
+  const json = prompt('Paste BatchEvaluationRequest JSON:');
+  if (!json) return;
+  try {
+    const parsed = JSON.parse(json);
+    document.getElementById('batchRecords').innerHTML = '';
+    batchCount = 0;
+    (parsed.requests ?? []).forEach(req => {
+      batchCount++;
+      const id = `br_${batchCount}`;
+      const div = document.createElement('div');
+      div.className = 'batch-record';
+      div.id = id;
+      div.innerHTML = `
+        <div class="batch-record-title">Record #${batchCount} (${req.id ?? ''})</div>
+        <button class="remove-record" onclick="document.getElementById('${id}').remove()">✕</button>
+        <textarea style="height:80px;font-size:12px">${JSON.stringify(req.arguments, null, 2)}</textarea>`;
+      document.getElementById('batchRecords').appendChild(div);
+    });
+  } catch { alert('Invalid JSON'); }
+}
+
+// ─── Metrics ───────────────────────────────────────────────────
+async function loadMetrics() {
+  const mid = document.getElementById('metricsModelSelect').value;
+  if (!mid) { alert('กรุณาเลือก Model'); return; }
+  document.getElementById('metricsContent').innerHTML = '<div class="loading"><span class="spinner"></span>Loading...</div>';
+  try {
+    const r = await fetch(`${API}/models/${mid}/metrics`);
+    const d = await r.json();
+    const timer = d.timers?.evaluate ?? {};
+    const counter = d.counters?.records?.count ?? 0;
+    document.getElementById('metricsContent').innerHTML = `
+      <div class="metrics-grid" style="margin-bottom:20px">
+        ${metricBox('Total Calls', counter, 'requests')}
+        ${metricBox('Mean Latency', ms(timer.mean), 'ms')}
+        ${metricBox('p50', ms(timer.p50), 'ms')}
+        ${metricBox('p95', ms(timer.p95), 'ms')}
+        ${metricBox('p99', ms(timer.p99), 'ms')}
+        ${metricBox('Min', ms(timer.min), 'ms')}
+        ${metricBox('Max', ms(timer.max), 'ms')}
+        ${metricBox('Rate (1m)', (timer.m1_rate ?? 0).toFixed(3), 'req/s')}
+      </div>
+      <div class="card">
+        <div class="card-title">RAW JSON</div>
+        <div class="output">${syntaxHighlight(JSON.stringify(d, null, 2))}</div>
+      </div>`;
+  } catch (e) {
+    document.getElementById('metricsContent').innerHTML = `<div class="card" style="color:var(--warn)">${e.message}</div>`;
+  }
+}
+
+function metricBox(label, val, unit) {
+  return `<div class="metric-box"><div class="metric-label">${label}</div><div class="metric-value">${val ?? '—'}</div><div class="metric-unit">${unit}</div></div>`;
+}
+function ms(v) { return v != null ? (v * 1000).toFixed(2) : '—'; }
+
+// ─── Helpers ───────────────────────────────────────────────────
+function refreshSelects() {
+  const ids = allModels.map(m => m.id);
+  ['predictModelSelect','batchModelSelect','metricsModelSelect'].forEach(sid => {
+    const sel = document.getElementById(sid);
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">-- select model --</option>' + ids.map(id => `<option value="${id}" ${id===cur?'selected':''}>${id}</option>`).join('');
+  });
+}
+
+function syntaxHighlight(json) {
+  return json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+      let cls = 'json-num';
+      if (/^"/.test(m)) { if (/:$/.test(m)) cls = 'json-key'; else cls = 'json-str'; }
+      else if (/true|false/.test(m)) cls = 'json-bool';
+      return `<span class="${cls}">${m}</span>`;
+    });
+}
+
+// ─── Init ──────────────────────────────────────────────────────
+checkHealth();
+loadModels();
+setInterval(checkHealth, 15000);
+</script>
+</body>
+</html>
