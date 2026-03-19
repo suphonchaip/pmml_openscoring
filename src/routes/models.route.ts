@@ -73,7 +73,11 @@ router.delete("/:id", async (req: Request, res: Response) => {
 // POST /api/models/:id/predict — single prediction
 router.post("/:id/predict", async (req: Request, res: Response) => {
   try {
-    const result = await os().predict(req.params.id, req.body);
+    // Support both formats: {arguments: {...}} or direct {...}
+    const body = "arguments" in req.body
+      ? req.body
+      : { arguments: req.body };
+    const result = await os().predict(req.params.id, body);
     res.json(result);
   } catch (err) {
     const e = formatAxiosError(err);
